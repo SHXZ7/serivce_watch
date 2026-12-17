@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Filters from './filters';
 
 const number = new Intl.NumberFormat('en-US');
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
@@ -8,7 +9,6 @@ const dateFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'n
 const dateLabel = date => dateFormatter.format(new Date(`${date}T00:00:00Z`));
 const percent = rate => rate === null ? '—' : `${(rate * 100).toFixed(2)}%`;
 const points = delta => `${delta > 0 ? '+' : ''}${(delta * 100).toFixed(2)} pp`;
-const DAYS = [7, 14, 30];
 const METRICS = {
   rate: {
     label: 'Errors', name: 'Error rate', axis: value => `${value}%`,
@@ -154,7 +154,6 @@ function Priorities({ priorities, comparable, pending, service, onSelect }) {
 
 export default function Dashboard() {
   const [data, setData] = useState(null);
-  const [range, setRange] = useState({ from: '', to: '' });
   const [search, setSearch] = useState('');
   const [mode, setMode] = useState('week');
   const [pending, setPending] = useState(true);
@@ -175,7 +174,6 @@ export default function Dashboard() {
       }
       const result = await response.json();
       setData(result);
-      setRange({ from: result.from, to: result.to });
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure.message);
     } finally {
@@ -191,13 +189,6 @@ export default function Dashboard() {
   function selectService(service) {
     setSearch('');
     load({ service, from: data.from, to: data.to });
-  }
-
-  function selectWindow(days) {
-    const start = new Date(`${data.lastDate}T00:00:00Z`);
-    start.setUTCDate(start.getUTCDate() - days + 1);
-    const from = start.toISOString().slice(0, 10);
-    load({ service: data.service, from: from < data.firstDate ? data.firstDate : from, to: data.lastDate });
   }
 
   const brief = data?.brief?.[mode];
@@ -254,30 +245,8 @@ export default function Dashboard() {
           <>
             <KeyNumbers comparison={brief?.overview} totals={{ ...data.totals, latency: data.selectedLatency }} mode={mode} />
 
-            <form className="filters" onSubmit={event => {
-              event.preventDefault();
-              load({ service: data.service, ...range });
-            }}>
-              <div className="field service-field">
-                <label htmlFor="service">Service</label>
-                <select id="service" value={data.service} disabled={pending} onChange={event => selectService(event.target.value)}>
-                  <option value="">All services</option>
-                  {data.services.map(service => <option key={service}>{service}</option>)}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="from">From</label>
-                <input id="from" type="date" required disabled={pending} min={data.firstDate} max={range.to || data.lastDate} value={range.from} onChange={event => setRange({ ...range, from: event.target.value })} />
-              </div>
-              <div className="field">
-                <label htmlFor="to">To</label>
-                <input id="to" type="date" required disabled={pending} min={range.from || data.firstDate} max={data.lastDate} value={range.to} onChange={event => setRange({ ...range, to: event.target.value })} />
-              </div>
-              <button className="primary" disabled={pending}>Apply dates</button>
-              <div className="quick-range" role="group" aria-label="Latest days">
-                {DAYS.map(days => <button key={days} type="button" aria-pressed={data.to === data.lastDate && data.daily.length === days} disabled={pending} onClick={() => selectWindow(days)}>{days}d</button>)}
-              </div>
-            </form>
+            <Filters data={data} pending={pending} onService={selectService}
+              onDates={(from, to) => load({ service: data.service, from, to })} />
 
             <Priorities priorities={priorities} comparable={Boolean(brief?.overview)} pending={pending} service={data.service} onSelect={selectService} />
 
