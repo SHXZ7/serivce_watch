@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Filters from './filters';
+import HelpHint from './help-hint';
 
 const number = new Intl.NumberFormat('en-US');
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
@@ -12,15 +13,18 @@ const points = delta => `${delta > 0 ? '+' : ''}${(delta * 100).toFixed(2)} pp`;
 const METRICS = {
   rate: {
     label: 'Errors', name: 'Error rate', axis: value => `${value}%`,
-    format: percent, scale: 100, status: 'Rising errors'
+    format: percent, scale: 100, status: 'Rising errors',
+    help: 'The share of requests that failed. A 1% error rate means about 1 out of 100 requests failed.'
   },
   latency: {
     label: 'Response time', name: 'Response time', axis: value => `${compact.format(value)} ms`,
-    format: value => value == null ? '—' : `${number.format(value)} ms`, scale: 1, status: 'Slower'
+    format: value => value == null ? '—' : `${number.format(value)} ms`, scale: 1, status: 'Slower',
+    help: 'A p95 of 200 ms means 95% of requests finished within 200 ms for that reading. We show the middle of the reported p95 readings.'
   },
   requests: {
     label: 'Requests', name: 'Requests', axis: value => compact.format(value),
-    format: value => value == null ? '—' : number.format(value), scale: 1, status: 'Traffic drop'
+    format: value => value == null ? '—' : number.format(value), scale: 1, status: 'Traffic drop',
+    help: 'How many times people or other systems asked the selected services to do something, including requests that failed.'
   }
 };
 const MODES = { week: 'This week', day: 'Since yesterday' };
@@ -41,8 +45,17 @@ function describeSignal({ metric, current, previous }) {
   return { label: spec.status, change, before: spec.format(previous[metric]), after: spec.format(current[metric]) };
 }
 
+function explainDay(day, metric, value) {
+  if (value === null) return metric === 'latency' ? 'No response-time measurements recorded.' : 'No request data for this day.';
+  if (metric === 'latency') return 'Middle of the reported p95 readings for this day.';
+  return `${number.format(day.errors)} of ${number.format(day.requests)} requests failed.`;
+}
+
 function Trend({ daily }) {
   const [metric, setMetric] = useState('rate');
+  const [hoveredDate, setHoveredDate] = useState(null);
+  const [focusedDate, setFocusedDate] = useState(null);
+  const activeDate = focusedDate ?? hoveredDate;
   const spec = METRICS[metric];
   const values = daily.map(day => day.observed ? day[metric] : null);
   const peak = Math.max(0, ...values.map(value => (value ?? 0) * spec.scale));
@@ -57,6 +70,8 @@ function Trend({ daily }) {
   const path = coordinates.map(({ x, y }, index) =>
     y === null ? '' : `${coordinates[index - 1]?.y != null ? 'L' : 'M'}${x},${y}`
   ).join(' ');
+  const activeIndex = daily.findIndex(day => day.date === activeDate);
+  const activeDay = daily[activeIndex];
 
   return (
     <section className="panel trend" aria-labelledby="trend-title">
@@ -87,15 +102,33 @@ function Trend({ daily }) {
                   className="day-target"
                   type="button"
                   style={{ '--point': `${heights[index] ?? 0}%` }}
-                  aria-label={`${dateLabel(day.date)}: ${values[index] === null ? 'no data' : spec.format(values[index])}`}
+                  aria-label={`${dateLabel(day.date)}, ${spec.name}: ${values[index] === null ? 'no data' : spec.format(values[index])}. ${explainDay(day, metric, values[index])}`}
+                  onPointerEnter={() => setHoveredDate(day.date)}
+                  onPointerMove={() => { setFocusedDate(null); setHoveredDate(day.date); }}
+                  onPointerLeave={() => setHoveredDate(null)}
+                  onFocus={() => setFocusedDate(day.date)}
+                  onBlur={() => setFocusedDate(null)}
+                  onClick={() => setFocusedDate(day.date)}
+                  onKeyDown={event => {
+                    if (event.key === 'Escape') {
+                      setFocusedDate(null);
+                      setHoveredDate(null);
+                    }
+                  }}
                 >
-                  {values[index] !== null && <span className="point" data-single={heights[index - 1] == null && heights[index + 1] == null} />}
-                  <span className="tooltip" aria-hidden="true">{dateLabel(day.date)} · {spec.format(values[index])}</span>
+                  {values[index] !== null && <span className="point" data-visible={activeDate === day.date || (heights[index - 1] == null && heights[index + 1] == null)} />}
                 </button>
                 {tickIndexes.has(index) && <span className="tick">{dateLabel(day.date)}</span>}
               </div>
             ))}
           </div>
+          {activeDay && <div className="chart-tooltip" aria-hidden="true" style={{
+            '--chart-x': `${coordinates[activeIndex].x / 10}%`,
+            '--chart-y': `${heights[activeIndex] ?? 0}%`
+          }}>
+            <strong>{dateLabel(activeDay.date)} · {spec.name} {spec.format(values[activeIndex])}</strong>
+            <span>{explainDay(activeDay, metric, values[activeIndex])}</span>
+          </div>}
         </div>
       </div>
     </section>
@@ -112,7 +145,12 @@ function KeyNumbers({ comparison, totals, mode }) {
         const change = previous ? relativeChange(previous[metric], current[metric]) : null;
         return (
           <article key={metric}>
-            <h2>{spec.name} <span>· {window}</span></h2>
+            <div className="metric-heading">
+              <h2>{spec.name} <span>· {window}</span></h2>
+              <HelpHint text={spec.help} align={{ rate: 'start', latency: 'center', requests: 'end' }[metric]}>
+                {hintId => <button type="button" className="info-button" aria-label={`About ${spec.name.toLowerCase()}`} aria-describedby={hintId}>?</button>}
+              </HelpHint>
+            </div>
             <p>{spec.format(current[metric] ?? null)}</p>
             {change && <div className="metric-change">{change} {mode === 'week' ? 'vs previous week' : 'vs previous day'}</div>}
             {metric === 'rate' && <div className="metric-detail">{number.format(current.errors)} failed requests</div>}

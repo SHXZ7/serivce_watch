@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState } from 'react';
+import HelpHint from './help-hint';
 
 const DAYS = [7, 14, 30];
 const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -179,15 +180,19 @@ export default function Filters({ data, pending, onService, onDates }) {
     <section className="filters" aria-label="Dashboard filters">
       <div className="field service-field">
         <label htmlFor="choose-service">Service</label>
-        <button id="choose-service" className="filter-trigger" type="button" aria-haspopup="dialog" disabled={pending} onClick={() => setPicker('service')}>
-          <span>{data.service || 'All services'}</span><span aria-hidden="true">⌄</span>
-        </button>
+        <HelpHint text="Choose one service to see its numbers and trends, or choose All services for the full picture.">
+          {hintId => <button id="choose-service" className="filter-trigger" type="button" aria-haspopup="dialog" aria-describedby={hintId} disabled={pending} onClick={() => setPicker('service')}>
+            <span>{data.service || 'All services'}</span><span aria-hidden="true">⌄</span>
+          </button>}
+        </HelpHint>
       </div>
       <div className="field date-field">
         <label htmlFor="choose-dates">Date range</label>
-        <button id="choose-dates" className="filter-trigger" type="button" aria-haspopup="dialog" disabled={pending} onClick={() => setPicker('dates')}>
-          <span>{labelRange(data.from, data.to)}</span><span className="calendar-icon" aria-hidden="true" />
-        </button>
+        <HelpHint text="Pick dates for the chart and table. The end date is also the last day used in the morning comparison.">
+          {hintId => <button id="choose-dates" className="filter-trigger" type="button" aria-haspopup="dialog" aria-describedby={hintId} disabled={pending} onClick={() => setPicker('dates')}>
+            <span>{labelRange(data.from, data.to)}</span><span className="calendar-icon" aria-hidden="true" />
+          </button>}
+        </HelpHint>
       </div>
       <div className="quick-range" role="group" aria-label="Latest days">
         {DAYS.map(days => (
