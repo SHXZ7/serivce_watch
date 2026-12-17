@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build"
+    "dev": "node init && next dev",
+    "build": "node init && next build"
   },
   "dependencies": {
     "next": "^16.5.3",

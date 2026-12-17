@@ -4,6 +4,5 @@ node_modules/
 .wrangler/
 .dev.vars
 .npm-cache/
-.env
-.env.*
 *.log
+config.bat
