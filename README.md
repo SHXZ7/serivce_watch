@@ -2,6 +2,8 @@
 
 Eight services, 30 days of data, and ten minutes to decide what to investigate. The morning brief puts the biggest change up front.
 
+[Open the live dashboard](https://serivce-watch.szee8699.workers.dev)
+
 ## Run it
 
 You need **Node.js 20.9+** and npm. From the repo root, run:
@@ -54,4 +56,4 @@ Use the default install command, `npm run build` as the build command, and the d
 
 ## Deploy on Cloudflare Workers
 
-Connect this repository in Workers & Pages. Set the root directory to `frontend`, leave the build command empty, and use `npx wrangler deploy` as the deploy command. The Wrangler configuration builds the Next.js app with OpenNext and deploys the page and API together. Leave `USAGE_API_ORIGIN` unset.
+Connect this repository in Workers & Pages. Set the root directory to `frontend`, the build command to `npx opennextjs-cloudflare build`, and the deploy command to `npx wrangler deploy`. OpenNext packages the Next.js page and API for Cloudflare Workers. Leave `USAGE_API_ORIGIN` unset.
