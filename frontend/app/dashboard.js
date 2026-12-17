@@ -113,18 +113,21 @@ export default function Dashboard() {
               event.preventDefault();
               load({ service: data.service, ...range });
             }}>
-              <label className="service-field">Service
-                <select value={data.service} disabled={pending} onChange={event => selectService(event.target.value)}>
+              <div className="field service-field">
+                <label htmlFor="service">Service</label>
+                <select id="service" value={data.service} disabled={pending} onChange={event => selectService(event.target.value)}>
                   <option value="">All services</option>
                   {data.services.map(service => <option key={service}>{service}</option>)}
                 </select>
-              </label>
-              <label>From
-                <input type="date" required min={data.firstDate} max={range.to || data.lastDate} value={range.from} onChange={event => setRange({ ...range, from: event.target.value })} />
-              </label>
-              <label>To
-                <input type="date" required min={range.from || data.firstDate} max={data.lastDate} value={range.to} onChange={event => setRange({ ...range, to: event.target.value })} />
-              </label>
+              </div>
+              <div className="field">
+                <label htmlFor="from">From</label>
+                <input id="from" type="date" required disabled={pending} min={data.firstDate} max={range.to || data.lastDate} value={range.from} onChange={event => setRange({ ...range, from: event.target.value })} />
+              </div>
+              <div className="field">
+                <label htmlFor="to">To</label>
+                <input id="to" type="date" required disabled={pending} min={range.from || data.firstDate} max={data.lastDate} value={range.to} onChange={event => setRange({ ...range, to: event.target.value })} />
+              </div>
               <button className="primary" disabled={pending}>Apply dates</button>
             </form>
 
