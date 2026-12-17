@@ -45,3 +45,9 @@ This runs three data tests and builds the frontend. The tests cover cleanup, inc
 ## One thing I’d change
 
 I’d set alert thresholds with each service owner. The same error rate can be routine for one service and worth investigating for another.
+
+## Deploy on Vercel
+
+Import this repository and set **Root Directory** to `frontend`, with the **Next.js** framework preset. Enable **Include source files outside of the Root Directory in the Build Step** so the API can import the backend calculations and dataset.
+
+Use the default install command, `npm run build` as the build command, and the default output directory. Leave `USAGE_API_ORIGIN` unset. Vercel deploys the dashboard and `/api/usage` together. Locally, `npm start` still starts the separate frontend and backend servers.
