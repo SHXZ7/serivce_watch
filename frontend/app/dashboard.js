@@ -35,6 +35,12 @@ function periodLabel(from, to) {
   return from === to ? dateLabel(to) : `${dateLabel(from)}–${dateLabel(to)}`;
 }
 
+function describeSignal({ metric, current, previous }) {
+  const spec = METRICS[metric];
+  const change = metric === 'rate' ? points(current.rate - previous.rate) : relativeChange(previous[metric], current[metric]);
+  return { label: spec.status, change, before: spec.format(previous[metric]), after: spec.format(current[metric]) };
+}
+
 function Trend({ daily }) {
   const [metric, setMetric] = useState('rate');
   const spec = METRICS[metric];
@@ -124,15 +130,15 @@ function Priorities({ priorities, comparable, pending, service, onSelect }) {
       <div className="panel-header"><h2 id="priorities-title">Start here</h2></div>
       {!priorities.length && <p className="brief-note">{comparable ? 'No services crossed the alert thresholds in this comparison.' : 'Choose a later end date to compare complete periods.'}</p>}
       {!!priorities.length && <ul className="priority-list">
-        {priorities.map(({ service: name, metric, current, previous, previousStart, previousEnd, recentStart, recentEnd }) => {
-          const spec = METRICS[metric];
-          const change = metric === 'rate' ? points(current.rate - previous.rate) : relativeChange(previous[metric], current[metric]);
+        {priorities.map(signal => {
+          const { service: name, current, previousStart, previousEnd, recentStart, recentEnd } = signal;
+          const { label, change, before, after } = describeSignal(signal);
           return (
             <li className="priority" key={name}>
               <div className="priority-main">
                 {service ? <strong>{name}</strong> : <button className="service-link" disabled={pending} onClick={() => onSelect(name)}>{name} <span aria-hidden="true">↗</span></button>}
-                <h3>{spec.status} <span>{change}</span></h3>
-                <p>{spec.format(previous[metric])} → {spec.format(current[metric])}</p>
+                <h3>{label} <span>{change}</span></h3>
+                <p>{before} → {after}</p>
               </div>
               <details className="priority-details">
                 <summary>View comparison</summary>
@@ -197,6 +203,8 @@ export default function Dashboard() {
   const brief = data?.brief?.[mode];
   const signals = brief?.signals ?? [];
   const priorities = signals.slice(0, 3);
+  const [lead, ...otherPriorities] = priorities;
+  const leadSignal = lead && describeSignal(lead);
   const serviceStatus = new Map(signals.map(({ service, metric, score }) => [service, { metric, score }]));
   const breakdown = data?.breakdown.filter(item =>
     `${item.service} ${item.regions.join(' ')}`.includes(search.trim().toLowerCase())
@@ -213,10 +221,25 @@ export default function Dashboard() {
       <main className="shell">
         <section className="brief" aria-labelledby="brief-title">
           <div>
-            <h1 id="brief-title">The morning brief.</h1>
-            {data && <p className="brief-note">{signals.length
-              ? `${signals.length} ${signals.length === 1 ? 'service needs' : 'services need'} a closer look.`
-              : brief?.overview ? 'No alert thresholds crossed in this comparison.' : 'There is not enough data for this comparison.'}</p>}
+            <div aria-live="polite" aria-atomic="true">
+              <h1 id="brief-title">
+                {lead ? <>Focus {otherPriorities.length ? 'first ' : ''}on <span>{lead.service}</span>.</>
+                  : !data ? 'The morning brief.'
+                    : brief?.overview ? 'No immediate priorities.' : 'More data needed.'}
+              </h1>
+              {leadSignal && <p className="brief-note lead-signal">
+                <strong>{leadSignal.label}</strong> <span>{leadSignal.change}</span>{' · '}{leadSignal.before} → {leadSignal.after}
+              </p>}
+              {otherPriorities.length > 0 && <ul className="brief-followups" aria-label="Also investigate">
+                {otherPriorities.map(signal => {
+                  const { label, change } = describeSignal(signal);
+                  return <li key={signal.service}><strong>{signal.service}</strong> · {label.toLowerCase()} {change}</li>;
+                })}
+              </ul>}
+              {data && !lead && <p className="brief-note">{brief?.overview
+                ? 'No service in this view crossed an alert threshold.'
+                : `Choose an end date with ${mode === 'week' ? '14' : '2'} days of data for the comparison.`}</p>}
+            </div>
             {data && <div className="segments comparison-toggle" role="group" aria-label="Comparison period">
               {Object.entries(MODES).map(([key, label]) => (
                 <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>

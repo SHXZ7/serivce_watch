@@ -45,7 +45,13 @@ h1, h2, p { margin: 0; }
 
 .brief { display: grid; grid-template-columns: minmax(0, 1fr) 220px; align-items: end; gap: 24px; padding-block: 6px 5px; }
 .brief h1 { font: 400 clamp(3rem, 7.2vw, 5.85rem)/.97 var(--display); letter-spacing: -.071em; }
+.brief h1 span { color: var(--accent-dark); overflow-wrap: anywhere; }
 .brief-note { color: var(--muted); line-height: 1.55; margin-top: 12px; }
+.lead-signal strong { color: var(--ink); }
+.lead-signal span { color: var(--accent-dark); font-family: var(--mono); white-space: nowrap; }
+.brief-followups { margin: 5px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .88rem; line-height: 1.6; }
+.brief-followups li::before { content: 'Also check '; }
+.brief-followups strong { color: var(--ink); font-family: var(--mono); font-size: .9em; }
 .segments { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .segments button {
   border: 1px solid var(--line);
