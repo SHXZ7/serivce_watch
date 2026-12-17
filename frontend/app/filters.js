@@ -173,23 +173,35 @@ function RangePicker({ firstDate, lastDate, from, to, onPick, onClose }) {
   );
 }
 
-export default function Filters({ data, pending, onService, onDates }) {
-  const [picker, setPicker] = useState('');
-  const close = () => setPicker('');
+export function ServiceFilter({ data, pending, onService }) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
   return (
-    <section className="filters" aria-label="Dashboard filters">
-      <div className="field service-field">
-        <label htmlFor="choose-service">Service</label>
-        <HelpHint text="Choose one service to see its numbers and trends, or choose All services for the full picture.">
-          {hintId => <button id="choose-service" className="filter-trigger" type="button" aria-haspopup="dialog" aria-describedby={hintId} disabled={pending} onClick={() => setPicker('service')}>
-            <span>{data.service || 'All services'}</span><span aria-hidden="true">⌄</span>
-          </button>}
-        </HelpHint>
-      </div>
+    <div className="field service-field">
+      <label htmlFor="choose-service">Service</label>
+      <HelpHint text="Choose one service to see its priorities, numbers, and trends, or choose All services for the full picture.">
+        {hintId => <button id="choose-service" className="filter-trigger" type="button" aria-haspopup="dialog" aria-describedby={hintId} disabled={pending} onClick={() => setOpen(true)}>
+          <span>{data.service || 'All services'}</span><span aria-hidden="true">⌄</span>
+        </button>}
+      </HelpHint>
+      {open && <ServicePicker services={data.services} service={data.service} onClose={close}
+        onPick={service => {
+          close();
+          if (service !== data.service) onService(service);
+        }} />}
+    </div>
+  );
+}
+
+export function DateFilters({ data, pending, onDates }) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <section className="filters" aria-label="Chart and table filters">
       <div className="field date-field">
-        <label htmlFor="choose-dates">Date range</label>
+        <label htmlFor="choose-dates">Chart and table dates</label>
         <HelpHint text="Pick dates for the chart and table. The end date is also the last day used in the morning comparison.">
-          {hintId => <button id="choose-dates" className="filter-trigger" type="button" aria-haspopup="dialog" aria-describedby={hintId} disabled={pending} onClick={() => setPicker('dates')}>
+          {hintId => <button id="choose-dates" className="filter-trigger" type="button" aria-haspopup="dialog" aria-describedby={hintId} disabled={pending} onClick={() => setOpen(true)}>
             <span>{labelRange(data.from, data.to)}</span><span className="calendar-icon" aria-hidden="true" />
           </button>}
         </HelpHint>
@@ -205,12 +217,7 @@ export default function Filters({ data, pending, onService, onDates }) {
           </button>
         ))}
       </div>
-      {picker === 'service' && <ServicePicker services={data.services} service={data.service} onClose={close}
-        onPick={service => {
-          close();
-          if (service !== data.service) onService(service);
-        }} />}
-      {picker === 'dates' && <RangePicker firstDate={data.firstDate} lastDate={data.lastDate} from={data.from} to={data.to} onClose={close}
+      {open && <RangePicker firstDate={data.firstDate} lastDate={data.lastDate} from={data.from} to={data.to} onClose={close}
         onPick={(from, to) => {
           close();
           if (from !== data.from || to !== data.to) onDates(from, to);

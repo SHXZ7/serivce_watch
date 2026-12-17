@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Filters from './filters';
+import { DateFilters, ServiceFilter } from './filters';
 import HelpHint from './help-hint';
 
 const number = new Intl.NumberFormat('en-US');
@@ -162,11 +162,16 @@ function KeyNumbers({ comparison, totals, mode }) {
   );
 }
 
-function Priorities({ priorities, comparable, pending, service, onSelect }) {
+function Priorities({ priorities, comparison, pending, service, onSelect }) {
   return (
     <section className="panel priorities" aria-labelledby="priorities-title">
-      <div className="panel-header"><h2 id="priorities-title">Start here</h2></div>
-      {!priorities.length && <p className="brief-note">{comparable ? 'No services crossed the alert thresholds in this comparison.' : 'Choose a later end date to compare complete periods.'}</p>}
+      <div className="panel-header">
+        <div>
+          <h2 id="priorities-title">Start here</h2>
+          {comparison && <p>{periodLabel(comparison.recentStart, comparison.recentEnd)} vs. {periodLabel(comparison.previousStart, comparison.previousEnd)}</p>}
+        </div>
+      </div>
+      {!priorities.length && <p className="brief-note">{comparison ? 'No services crossed the alert thresholds in this comparison.' : 'Choose a later end date to compare complete periods.'}</p>}
       {!!priorities.length && <ul className="priority-list">
         {priorities.map(signal => {
           const { service: name, current, previousStart, previousEnd, recentStart, recentEnd } = signal;
@@ -283,10 +288,11 @@ export default function Dashboard() {
           <>
             <KeyNumbers comparison={brief?.overview} totals={{ ...data.totals, latency: data.selectedLatency }} mode={mode} />
 
-            <Filters data={data} pending={pending} onService={selectService}
-              onDates={(from, to) => load({ service: data.service, from, to })} />
+            <ServiceFilter data={data} pending={pending} onService={selectService} />
 
-            <Priorities priorities={priorities} comparable={Boolean(brief?.overview)} pending={pending} service={data.service} onSelect={selectService} />
+            <Priorities priorities={priorities} comparison={brief?.overview} pending={pending} service={data.service} onSelect={selectService} />
+
+            <DateFilters data={data} pending={pending} onDates={(from, to) => load({ service: data.service, from, to })} />
 
             <Trend daily={data.daily} />
 
