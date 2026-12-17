@@ -51,3 +51,7 @@ I’d set alert thresholds with each service owner. The same error rate can be r
 Import this repository and set **Root Directory** to `frontend`, with the **Next.js** framework preset. Enable **Include source files outside of the Root Directory in the Build Step** so the API can import the backend calculations and dataset.
 
 Use the default install command, `npm run build` as the build command, and the default output directory. Leave `USAGE_API_ORIGIN` unset. Vercel deploys the dashboard and `/api/usage` together. Locally, `npm start` still starts the separate frontend and backend servers.
+
+## Deploy on Cloudflare Workers
+
+Connect this repository in Workers & Pages. Set the root directory to `frontend`, leave the build command empty, and use `npx wrangler deploy` as the deploy command. The Wrangler configuration builds the Next.js app with OpenNext and deploys the page and API together. Leave `USAGE_API_ORIGIN` unset.
