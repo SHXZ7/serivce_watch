@@ -63,7 +63,8 @@ h1, h2, p { margin: 0; }
 }
 .segments button:hover { border-color: var(--ink); }
 .segments button[aria-pressed='true'] { color: var(--surface); background: var(--ink); border-color: var(--ink); }
-.comparison-toggle { margin-top: 16px; }
+.brief-controls { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px; margin-top: 16px; }
+.comparison-toggle button { min-height: 44px; }
 
 .metrics {
   display: grid;
@@ -90,7 +91,7 @@ h1, h2, p { margin: 0; }
 .filters { display: flex; align-items: end; flex-wrap: wrap; gap: 11px; }
 .field { display: grid; gap: 5px; min-width: 0; }
 .field label { font: 650 .72rem var(--mono); text-transform: uppercase; letter-spacing: .05em; }
-.service-field { flex: 1 1 140px; max-width: 230px; }
+.service-field { flex: 0 1 230px; min-width: 130px; margin-left: auto; }
 .date-field { flex: 1 1 200px; max-width: 280px; }
 input, .filter-trigger {
   color: var(--ink);
@@ -339,7 +340,9 @@ tbody tr:hover { background: #f0e9de; }
 }
 
 @media (max-width: 420px) {
-  .service-field, .date-field { flex-basis: 100%; max-width: none; }
+  .service-field { flex: 1 1 104px; min-width: 104px; max-width: 145px; }
+  .comparison-toggle button { padding-inline: 7px; }
+  .date-field { flex-basis: 100%; max-width: none; }
   .dialog-content { padding: 12px; }
   .tick { font-size: .64rem; }
   .metrics h2 span { display: block; margin-top: 3px; }

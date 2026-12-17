@@ -274,10 +274,13 @@ export default function Dashboard() {
                 ? 'No service in this view crossed an alert threshold.'
                 : `Choose an end date with ${mode === 'week' ? '14' : '2'} days of data for the comparison.`}</p>}
             </div>
-            {data && <div className="segments comparison-toggle" role="group" aria-label="Comparison period">
-              {Object.entries(MODES).map(([key, label]) => (
-                <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>
-              ))}
+            {data && <div className="brief-controls">
+              <div className="segments comparison-toggle" role="group" aria-label="Comparison period">
+                {Object.entries(MODES).map(([key, label]) => (
+                  <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>
+                ))}
+              </div>
+              <ServiceFilter data={data} pending={pending} onService={selectService} />
             </div>}
           </div>
         </section>
@@ -287,8 +290,6 @@ export default function Dashboard() {
         {data && (
           <>
             <KeyNumbers comparison={brief?.overview} totals={{ ...data.totals, latency: data.selectedLatency }} mode={mode} />
-
-            <ServiceFilter data={data} pending={pending} onService={selectService} />
 
             <Priorities priorities={priorities} comparison={brief?.overview} pending={pending} service={data.service} onSelect={selectService} />
 

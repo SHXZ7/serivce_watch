@@ -179,7 +179,7 @@ export function ServiceFilter({ data, pending, onService }) {
   return (
     <div className="field service-field">
       <label htmlFor="choose-service">Service</label>
-      <HelpHint text="Choose one service to see its priorities, numbers, and trends, or choose All services for the full picture.">
+      <HelpHint align="end" text="Choose one service to see its priorities, numbers, and trends, or choose All services for the full picture.">
         {hintId => <button id="choose-service" className="filter-trigger" type="button" aria-haspopup="dialog" aria-describedby={hintId} disabled={pending} onClick={() => setOpen(true)}>
           <span>{data.service || 'All services'}</span><span aria-hidden="true">⌄</span>
         </button>}
