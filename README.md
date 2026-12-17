@@ -1,33 +1,47 @@
 # Service Watch
 
-A morning operations dashboard for the October 2026 service-usage take-home. See how many requests failed, find the services driving those failures, and drill into a service's daily error rate.
+Eight services, 30 days of data, and ten minutes to decide what to investigate. The morning brief puts the biggest change up front.
 
-## Run
+## Run it
 
-Requires Node.js 20.9+ and npm. From the repository root:
+You need **Node.js 20.9+** and npm. From the repo root, run:
 
 ```sh
-npm ci --prefix frontend && npm run dev
+npm start
 ```
 
-Open [the dashboard](http://localhost:3000). After the first install, use `npm run dev` to start both processes. Next.js serves the frontend and forwards requests to the standalone Node.js API at port 3001. Use `npm test` to run the data tests and `npm run build` to verify the frontend build.
+This installs the locked frontend dependencies and starts both the Next.js frontend and the Node.js API. Open [Service Watch](http://localhost:3000). Press **Ctrl+C** to stop both. On later runs, `npm run dev` skips the install.
 
-## What the dashboard shows
+## Try it in 30 seconds
 
-- The morning brief compares the seven days ending on the selected end date with the seven before them. Switch to Since yesterday to compare the selected end date with the previous day. The chart and table use the full date range. Error rate is total failures divided by total requests.
-- The chart switches between error rate, requests, and the median of recorded p95 values. The latency metric summarizes the p95 measurements supplied in the file.
-- The priority list shows up to three services that crossed an alert threshold: error rate up at least 50% and 0.10 percentage points, median p95 up at least 20%, or traffic down at least 25%. Open a comparison for exact dates and counts. The table puts flagged services first, and supports search by service or region.
+1. Open **This week**. Start with `search`, whose error rate rose from **0.84% to 2.70%**.
+2. Switch to **Since yesterday**. The brief now flags `payments-api`, up from **0.32% to 0.50%**.
+3. Pick a service and open **View comparison** to see the dates and counts behind the alert. Use the calendar, chart switches, or the table search to dig in.
 
-## API
+The brief compares periods ending on the selected end date. The chart and table use the full selected date range. Error rate is total failures divided by total requests. Response time is the median of the p95 readings supplied in the file.
 
-`GET /api/usage` returns totals, daily points, a service breakdown, the weekly insight, and data-quality counts. It accepts optional `service`, `from`, and `to` parameters.
+## What I did with the data
 
-`GET /api/usage?service=search&from=2026-10-17&to=2026-10-30`
+I kept the [supplied JSON](https://hiring.id8devhub.com/datasets/service-usage.json) unchanged in `backend/data`. The API removes one duplicate and standardizes `Payments-API` to `payments-api`. It treats two missing latency readings and one negative cost as unknown and still counts the requests and failures from those rows. That leaves **240 rows across eight services**.
 
-## Data handling
+An alert fires when error rate rises by at least **50% and 0.10 percentage points**, median p95 rises by at least **20%**, or requests fall by at least **25%**. The comparison requires data for each day in both periods.
 
-The [take-home dataset](https://hiring.id8devhub.com/datasets/service-usage.json) is included unchanged in `backend/data`. The API standardizes one service name (`Payments-API`), removes one duplicate, and leaves two missing latency values unknown. It treats the negative cost as unknown because the source gives no indication whether it's a credit. All three rows with missing or questionable fields still count toward traffic and errors. The cleaned dataset contains 240 rows across eight services.
+## Check it
 
-## What I'd change next
+After setup, run:
 
-I'd work with service owners to add service-specific alert thresholds and minimum traffic requirements. A weekly increase is a useful prompt to investigate, but teams need those baselines to decide when to escalate.
+```sh
+npm run check
+```
+
+This runs three data tests and builds the frontend. The tests cover cleanup, inclusive date filtering, error-rate math, and comparisons with missing latency data. I also recalculated totals against the original JSON and checked the filters and alerts in the browser.
+
+## Where things live
+
+- `frontend/` contains the Next.js dashboard.
+- `backend/` contains the Node.js API, data cleanup, calculations, and tests.
+- The API runs on port **3001**. Try [the filtered search response](http://localhost:3000/api/usage?service=search&from=2026-10-17&to=2026-10-30) through the frontend.
+
+## One thing I’d change
+
+I’d set alert thresholds with each service owner. The same error rate can be routine for one service and worth investigating for another.
