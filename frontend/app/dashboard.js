@@ -246,10 +246,6 @@ export default function Dashboard() {
               ))}
             </div>}
           </div>
-          {data && <aside className="method">
-            <h2>Comparison ends {dateLabel(data.to)}</h2>
-            <p>{mode === 'week' ? 'The seven days ending on this date compared with the seven before.' : 'The selected end date compared with the day before it.'}</p>
-          </aside>}
         </section>
 
         {pending && <p role="status" className={data ? 'sr-only' : 'state'}>Loading usage data…</p>}
