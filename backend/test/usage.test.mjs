@@ -31,3 +31,17 @@ test('filters inclusively, weights rates by requests, and compares complete week
   assert.throws(() => get({ service: 'missing' }), /Unknown service/);
   assert.throws(() => get({ from: '2026-10-20', to: '2026-10-01' }), /date range/);
 });
+
+test('compares the selected end date and keeps missing p95 measurements out of medians', () => {
+  const get = createDashboard(input);
+  const result = get({ from: '2026-10-30', to: '2026-10-30' });
+  assert.equal(result.daily.length, 1);
+  assert.equal(result.brief.week.overview.previousStart, '2026-10-17');
+  assert.equal(result.brief.day.overview.previousEnd, '2026-10-29');
+  const search = result.brief.week.signals.find(signal => signal.service === 'search');
+  assert.equal(search.metric, 'rate');
+  assert.equal((search.current.rate * 100).toFixed(2), '2.70');
+  const missing = get({ service: 'media-resize', from: '2026-10-05', to: '2026-10-05' });
+  assert.equal(missing.daily[0].latency, null);
+  assert.equal(missing.brief.day.overview.current.latency, null);
+});

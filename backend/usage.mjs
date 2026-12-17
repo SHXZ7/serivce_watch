@@ -34,6 +34,16 @@ function totals(rows) {
   return { requests, errors, rate: requests > 0 ? errors / requests : null };
 }
 
+function latencyMedian(rows) {
+  const values = rows.map(row => row.p95_ms).filter(Number.isFinite).sort((a, b) => a - b);
+  if (!values.length) return null;
+  return (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2;
+}
+
+function summarize(rows) {
+  return { ...totals(rows), latency: latencyMedian(rows), observed: rows.length > 0 };
+}
+
 function dateFrom(timestamp) {
   return new Date(timestamp).toISOString().slice(0, 10);
 }
@@ -46,22 +56,39 @@ function dateRange(start, end) {
   return dates;
 }
 
-function weeklyChange(rows, latest) {
+function comparePeriods(rows, latest, days) {
   const end = Date.parse(latest);
-  const recentStart = dateFrom(end - 6 * DAY);
-  const previousStart = dateFrom(end - 13 * DAY);
-  const previousEnd = dateFrom(end - 7 * DAY);
+  const recentStart = dateFrom(end - (days - 1) * DAY);
+  const previousStart = dateFrom(end - (2 * days - 1) * DAY);
+  const previousEnd = dateFrom(end - days * DAY);
   const recent = rows.filter(row => row.date >= recentStart && row.date <= latest);
   const previous = rows.filter(row => row.date >= previousStart && row.date <= previousEnd);
-  const complete = period => new Set(period.map(row => row.date)).size === 7;
+  const complete = period => new Set(period.map(row => row.date)).size === days;
   if (!complete(recent) || !complete(previous)) return null;
-  const current = totals(recent);
-  const baseline = totals(previous);
-  if (current.rate === null || baseline.rate === null) return null;
-  return {
-    currentRate: current.rate, previousRate: baseline.rate, delta: current.rate - baseline.rate,
-    recentStart, recentEnd: latest, previousStart, previousEnd
-  };
+  return { current: summarize(recent), previous: summarize(previous), recentStart, recentEnd: latest, previousStart, previousEnd };
+}
+
+function weeklyChange(rows, latest) {
+  const comparison = comparePeriods(rows, latest, 7);
+  if (comparison?.current.rate == null || comparison.previous.rate == null) return null;
+  const { current, previous, ...dates } = comparison;
+  return { currentRate: current.rate, previousRate: previous.rate, delta: current.rate - previous.rate, ...dates };
+}
+
+function findSignal(service, comparison) {
+  if (!comparison) return null;
+  const { current, previous } = comparison;
+  if (current.rate !== null && previous.rate !== null &&
+      current.rate - previous.rate >= 0.001 && current.rate >= previous.rate * 1.5) {
+    return { service, metric: 'rate', score: (current.rate - previous.rate) / 0.001, ...comparison };
+  }
+  if (previous.latency > 0 && current.latency >= previous.latency * 1.2) {
+    return { service, metric: 'latency', score: (current.latency / previous.latency - 1) / 0.2, ...comparison };
+  }
+  if (previous.requests > 0 && current.requests <= previous.requests * 0.75) {
+    return { service, metric: 'requests', score: (1 - current.requests / previous.requests) / 0.25, ...comparison };
+  }
+  return null;
 }
 
 export function createDashboard(input) {
@@ -79,23 +106,35 @@ export function createDashboard(input) {
       throw new RangeError('Choose a date range within the dataset.');
     }
 
-    const selected = rows.filter(row => (!service || row.service === service) && row.date >= from && row.date <= to);
-    const breakdown = (service ? [service] : services).map(name => {
+    const scope = rows.filter(row => !service || row.service === service);
+    const selected = scope.filter(row => row.date >= from && row.date <= to);
+    const names = service ? [service] : services;
+    const breakdown = names.map(name => {
       const serviceRows = selected.filter(row => row.service === name);
       return {
         service: name,
         regions: [...new Set(serviceRows.map(row => row.region))].sort(),
-        ...totals(serviceRows),
+        ...summarize(serviceRows),
         weekly: weeklyChange(serviceRows, to)
       };
     }).sort((a, b) => b.errors - a.errors || a.service.localeCompare(b.service));
     const largestIncrease = breakdown.filter(item => item.weekly?.delta > 0)
       .sort((a, b) => b.weekly.delta - a.weekly.delta)[0];
-    const daily = dateRange(from, to).map(date => ({ date, ...totals(selected.filter(row => row.date === date)) }));
+    const daily = dateRange(from, to).map(date => ({ date, ...summarize(selected.filter(row => row.date === date)) }));
+    const brief = Object.fromEntries([['week', 7], ['day', 1]].map(([mode, days]) => {
+      const comparisons = names.map(name => [name, comparePeriods(scope.filter(row => row.service === name), to, days)]);
+      const signals = comparisons.map(([name, comparison]) => findSignal(name, comparison))
+        .filter(Boolean).sort((a, b) => b.score - a.score || a.service.localeCompare(b.service));
+      return [mode, {
+        overview: comparePeriods(scope, to, days),
+        comparisons: Object.fromEntries(comparisons),
+        signals
+      }];
+    }));
 
     return {
       services, firstDate, lastDate, from, to, service, quality,
-      totals: totals(selected), breakdown, daily,
+      totals: totals(selected), selectedLatency: latencyMedian(selected), breakdown, daily, brief,
       insight: largestIncrease ? { service: largestIncrease.service, ...largestIncrease.weekly } : null
     };
   };
