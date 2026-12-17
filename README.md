@@ -14,7 +14,7 @@ Open [the dashboard](http://localhost:3000). After the first install, use `npm r
 
 ## What the dashboard shows
 
-- Request volume, failed requests, and error rate for the selected service and inclusive date range. Error rate uses total failures divided by total requests, so low-volume days do not receive the same weight as peak days.
+- Request volume, failed requests, and error rate for the selected service and inclusive date range. Choose custom dates or the latest 7, 14, or 30 days. Error rate uses total failures divided by total requests, so low-volume days do not receive the same weight as peak days.
 - A service breakdown ordered by failed requests, with search by service or region. Select a service name to inspect it.
 - The largest rise in error rate over the final seven days compared with the preceding seven days in the selected range. Both weeks need seven observed dates and nonzero traffic. The alert describes a change in the sample and does not use an incident threshold.
 

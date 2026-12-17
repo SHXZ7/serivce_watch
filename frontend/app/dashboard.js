@@ -7,16 +7,25 @@ const dateFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'n
 const dateLabel = date => dateFormatter.format(new Date(`${date}T00:00:00Z`));
 const percent = rate => rate === null ? '—' : `${(rate * 100).toFixed(2)}%`;
 const points = delta => `${delta > 0 ? '+' : ''}${(delta * 100).toFixed(2)} pp`;
+const DAYS = [7, 14, 30];
 
 function Trend({ daily }) {
   const peak = Math.max(0, ...daily.map(day => day.rate ?? 0));
   const ceiling = Math.max(1, Math.ceil(peak * 100));
-  const tickIndexes = new Set([0, Math.floor((daily.length - 1) / 2), daily.length - 1]);
+  const tickIndexes = new Set([0, Math.floor(daily.length / 2), daily.length - 1]);
+  const coordinates = daily.map((day, index) => ({
+    x: (index + 0.5) * 1000 / daily.length,
+    y: day.rate === null ? null : 160 - day.rate * 16000 / ceiling
+  }));
+  const path = coordinates.map(({ x, y }, index) =>
+    y === null ? '' : `${coordinates[index - 1]?.y != null ? 'L' : 'M'}${x},${y}`
+  ).join(' ');
 
   return (
     <section className="panel trend" aria-labelledby="trend-title">
       <div className="panel-header">
-        <div><h2 id="trend-title">Daily error rate</h2><p>Failed requests as a share of total requests each day</p></div>
+        <div><h2 id="trend-title">Daily error rate</h2><p>Failed requests as a share of daily traffic</p></div>
+        <span className="panel-meta">{daily.length} {daily.length === 1 ? 'day' : 'days'}</span>
       </div>
       <div className="chart">
         <div className="axis" aria-hidden="true">
@@ -24,16 +33,19 @@ function Trend({ daily }) {
         </div>
         <div className="plot">
           <div className="grid-lines" aria-hidden="true"><i /><i /><i /></div>
-          <div className="bars">
+          <svg className="trend-line" viewBox="0 0 1000 160" preserveAspectRatio="none" aria-hidden="true">
+            <path d={path} vectorEffect="non-scaling-stroke" />
+          </svg>
+          <div className="days">
             {daily.map((day, index) => (
               <div className="day" key={day.date}>
                 <button
-                  className="bar-target"
+                  className="day-target"
                   type="button"
-                  style={{ '--height': `${((day.rate ?? 0) * 100 / ceiling) * 100}%` }}
+                  style={{ '--point': `${(day.rate ?? 0) * 10000 / ceiling}%` }}
                   aria-label={`${dateLabel(day.date)}: ${day.rate === null ? 'no request data' : percent(day.rate)}`}
                 >
-                  <span className="bar" />
+                  {day.rate !== null && <span className="point" data-single={daily.length === 1} />}
                   <span className="tooltip" aria-hidden="true">{dateLabel(day.date)} · {percent(day.rate)}</span>
                 </button>
                 {tickIndexes.has(index) && <span className="tick">{dateLabel(day.date)}</span>}
@@ -86,6 +98,13 @@ export default function Dashboard() {
     load({ service, from: data.from, to: data.to });
   }
 
+  function selectWindow(days) {
+    const start = new Date(`${data.lastDate}T00:00:00Z`);
+    start.setUTCDate(start.getUTCDate() - days + 1);
+    const from = start.toISOString().slice(0, 10);
+    load({ service: data.service, from: from < data.firstDate ? data.firstDate : from, to: data.lastDate });
+  }
+
   const insight = data?.insight;
   const breakdown = data?.breakdown.filter(item =>
     `${item.service} ${item.regions.join(' ')}`.includes(search.trim().toLowerCase())
@@ -95,20 +114,41 @@ export default function Dashboard() {
     <>
       <header className="masthead">
         <div className="masthead-inner">
-          <a className="brand" href="/"><span className="brand-icon" aria-hidden="true">▥</span>Service Watch</a>
-          <span className="masthead-label">Operations dashboard</span>
+          <a className="brand" href="/"><span className="brand-icon" aria-hidden="true" />Service Watch</a>
+          {data && <span className="masthead-label">{dateLabel(data.from)} – {dateLabel(data.to)}, {data.to.slice(0, 4)} <span aria-hidden="true">·</span> {data.service || `${data.services.length} services`}</span>}
         </div>
       </header>
       <main className="shell">
-        <div className="page-heading">
-          <h1>Service health</h1>
-          {data && <p>{dateLabel(data.from)} – {dateLabel(data.to)}, {data.to.slice(0, 4)} · {data.service || `${data.services.length} services`}</p>}
-        </div>
+        <section className="brief" aria-labelledby="brief-title">
+          <div>
+            <h1 id="brief-title">The morning brief.</h1>
+            {insight && (
+              <div className="insight">
+                <h2>{insight.service} error rate rose <strong>{points(insight.delta)}</strong></h2>
+                <p>{percent(insight.previousRate)} on {dateLabel(insight.previousStart)}–{dateLabel(insight.previousEnd)} → {percent(insight.currentRate)} on {dateLabel(insight.recentStart)}–{dateLabel(insight.recentEnd)}</p>
+                {!data.service && <button className="insight-action" disabled={pending} onClick={() => selectService(insight.service)}>Inspect {insight.service} <span aria-hidden="true">↗</span></button>}
+              </div>
+            )}
+            {data && !insight && <p className="brief-note">
+              {data.daily.length < 14 ? 'Select at least 14 days to compare two weeks.' : 'No weekly increase flagged for this selection.'}
+            </p>}
+          </div>
+          {data && <aside className="method">
+            <h2>Weekly comparison</h2>
+            <p>Compares the last 7 days in view with the previous 7. Each week needs traffic and all seven dates.</p>
+          </aside>}
+        </section>
 
         {pending && <p role="status" className={data ? 'sr-only' : 'state'}>Loading usage data…</p>}
         {error && <div className="state error" role="alert">{error}{!data && <button onClick={() => load()}>Try again</button>}</div>}
         {data && (
           <>
+            <section className="metrics" aria-label="Selected period totals">
+              <article><h2>Error rate</h2><p>{percent(data.totals.rate)}</p></article>
+              <article><h2>Failed requests</h2><p>{number.format(data.totals.errors)}</p></article>
+              <article><h2>Total requests</h2><p>{number.format(data.totals.requests)}</p></article>
+            </section>
+
             <form className="filters" onSubmit={event => {
               event.preventDefault();
               load({ service: data.service, ...range });
@@ -129,24 +169,10 @@ export default function Dashboard() {
                 <input id="to" type="date" required disabled={pending} min={range.from || data.firstDate} max={data.lastDate} value={range.to} onChange={event => setRange({ ...range, to: event.target.value })} />
               </div>
               <button className="primary" disabled={pending}>Apply dates</button>
+              <div className="quick-range" role="group" aria-label="Latest days">
+                {DAYS.map(days => <button key={days} type="button" aria-pressed={data.to === data.lastDate && data.daily.length === days} disabled={pending} onClick={() => selectWindow(days)}>{days}d</button>)}
+              </div>
             </form>
-
-            {insight && (
-              <section className="insight" aria-labelledby="insight-title">
-                <span className="insight-icon" aria-hidden="true">↗</span>
-                <div>
-                  <h2 id="insight-title">{insight.service} error rate rose <strong>{points(insight.delta)}</strong></h2>
-                  <p>{percent(insight.previousRate)} on {dateLabel(insight.previousStart)}–{dateLabel(insight.previousEnd)} → {percent(insight.currentRate)} on {dateLabel(insight.recentStart)}–{dateLabel(insight.recentEnd)}</p>
-                </div>
-                {!data.service && <button className="insight-action" disabled={pending} onClick={() => selectService(insight.service)}>Inspect service <span aria-hidden="true">→</span></button>}
-              </section>
-            )}
-
-            <section className="metrics" aria-label="Selected period totals">
-              <article><h2>Total requests</h2><p>{number.format(data.totals.requests)}</p></article>
-              <article><h2>Failed requests</h2><p>{number.format(data.totals.errors)}</p></article>
-              <article><h2>Error rate</h2><p>{percent(data.totals.rate)}</p></article>
-            </section>
 
             <Trend daily={data.daily} />
 
@@ -171,7 +197,6 @@ export default function Dashboard() {
                   </tbody>
                 </table>
               </div>
-              <p className="table-note">Weekly change compares the final 7 days with the previous 7. Both weeks must have data for the service.</p>
             </section>
 
             <details className="quality">
