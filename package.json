@@ -7,9 +7,9 @@
     "node": ">=20.9.0"
   },
   "scripts": {
-    "start": "node init && npm ci --prefix frontend --prefer-offline --no-audit --no-fund && node dev.mjs",
-    "dev": "node init && node dev.mjs",
-    "build": "node init && npm --prefix frontend run build",
+    "start": "npm ci --prefix frontend --prefer-offline --no-audit --no-fund && node dev.mjs",
+    "dev": "node dev.mjs",
+    "build": "npm --prefix frontend run build",
     "test": "node --test",
     "check": "npm test && npm run build"
   }
